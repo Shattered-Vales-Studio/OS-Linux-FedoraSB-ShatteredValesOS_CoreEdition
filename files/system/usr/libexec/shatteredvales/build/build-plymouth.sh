@@ -12,8 +12,9 @@
 #   /usr/share/plymouth/themes/shatteredvales/ (theme file + watermark.png)
 #
 # Exit codes:
-#   Non-zero if the image does not contain exactly one kernel or dracut
-#   fails; an unbootable initramfs must never be published.
+#   Non-zero if the image does not contain exactly one kernel, the zstd
+#   command cannot be matched to libzstd, or dracut fails; an unbootable
+#   initramfs must never be published.
 
 set -euo pipefail
 
@@ -34,6 +35,26 @@ single_kernel_version() {
         return 1
     fi
     echo "${versions[0]}"
+}
+
+# align_zstd_with_libzstd
+#   Installs the zstd command built from the same release as the installed
+#   libzstd. dracut compresses the initramfs with the zstd command, which
+#   refuses to run against any other library version. Editions layer
+#   packages from Fedora's live updates over Core's promoted image, so a
+#   -devel package can upgrade libzstd while the zstd command stays behind.
+#   Arguments: none
+#   Returns: non-zero if the matching zstd cannot be installed or still fails
+align_zstd_with_libzstd() {
+    local arch lib_vr cli_vr
+    arch="$(uname -m)"
+    lib_vr="$(rpm -q --qf '%{VERSION}-%{RELEASE}' "libzstd.${arch}")"
+    cli_vr="$(rpm -q --qf '%{VERSION}-%{RELEASE}' "zstd.${arch}")"
+    if [[ "${lib_vr}" != "${cli_vr}" ]]; then
+        echo "zstd ${cli_vr} does not match libzstd ${lib_vr}; installing zstd-${lib_vr}"
+        dnf -y install "zstd-${lib_vr}.${arch}"
+    fi
+    zstd -V
 }
 
 # main
@@ -61,6 +82,7 @@ main() {
 
     local kver
     kver="$(single_kernel_version)"
+    align_zstd_with_libzstd
     # Extended attributes cannot be set in the build sandbox.
     export DRACUT_NO_XATTR=1
     dracut --no-hostonly --kver "${kver}" --reproducible --zstd -v \
