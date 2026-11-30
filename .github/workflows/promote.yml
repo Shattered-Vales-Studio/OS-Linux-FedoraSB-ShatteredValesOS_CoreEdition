@@ -54,7 +54,7 @@ jobs:
 
       # Pinned to an exact release: cosign-installer publishes no floating
       # major tag, so @v4 cannot be resolved and failed every promotion.
-      - uses: sigstore/cosign-installer@v4.1.3
+      - uses: sigstore/cosign-installer@v4.1.4
 
       - uses: imjasonh/setup-crane@v0.7
 
