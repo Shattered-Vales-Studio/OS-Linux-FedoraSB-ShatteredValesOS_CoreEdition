@@ -37,5 +37,11 @@ jobs:
           cosign_private_key: ${{ secrets.SIGNING_SECRET }}
           registry_token: ${{ github.token }}
           pr_event_number: ${{ github.event.number }}
+          # Dependabot runs receive neither the signing secret nor a token
+          # that can write packages, so its pull requests build the image and
+          # run the release gate without pushing or signing. Without this
+          # every Dependabot pull request fails its required checks.
+          push: ${{ github.actor != 'dependabot[bot]' }}
+          build_opts: ${{ github.actor == 'dependabot[bot]' && '--no-sign' || ' ' }}
           # Desktop images exceed the default runner disk space.
           maximize_build_space: true
